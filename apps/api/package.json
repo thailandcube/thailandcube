@@ -1,0 +1,17 @@
+{
+  "name": "api",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "tsx": "^4.23.0",
+    "typescript": "^7.0.2",
+    "vercel": "^66.1.0"
+  },
+  "dependencies": {
+    "elysia": "^1.4.32",
+    "typst": "^0.10.0-8"
+  }
+}
