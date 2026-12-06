@@ -95,6 +95,18 @@ CREATE TABLE competitors (
   region VARCHAR(2) NOT NULL
 );
 
+CREATE TABLE sessions (
+  token_hash CHAR(64) PRIMARY KEY, -- sha256(cookie token)
+  user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  wca_access_token TEXT NOT NULL,
+  wca_refresh_token TEXT NOT NULL,
+  wca_expires_at TIMESTAMPTZ NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_sessions_user_id ON sessions(user_id);
+
 -- COMPETITION PROPOSAL TABLE
 CREATE TABLE competition_proposals (
   proposal_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -179,6 +191,37 @@ CREATE TABLE competition_rounds (
     ON DELETE CASCADE
 );
 
+-- COMPETITION REGISTRATION TABLE
+CREATE TABLE competition_registrations (
+  competition_id VARCHAR(32) NOT NULL REFERENCES competitions(competition_id) ON DELETE CASCADE,
+  registration_number INT NOT NULL CHECK (registration_number > 0),
+  competitor_id UUID NOT NULL REFERENCES competitors(competitor_id) ON DELETE RESTRICT,
+  status registration_status NOT NULL DEFAULT 'pending',
+  paid_amount INT NOT NULL DEFAULT 0 CHECK (paid_amount >= 0),
+  guest_count INT NOT NULL DEFAULT 0 CHECK (guest_count >= 0),
+  registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  PRIMARY KEY (competition_id, registration_number),
+  CONSTRAINT unique_competition_competitor UNIQUE (competition_id, competitor_id)
+);
+
+-- COMPETITION REGISTRATION EVENT TABLE (M:N REGISTERS_IN)
+CREATE TABLE competition_registrations_events (
+  competition_id VARCHAR(32) NOT NULL,
+  registration_number INT NOT NULL,
+  event event_type NOT NULL,
+
+  PRIMARY KEY (competition_id, registration_number, event),
+
+  FOREIGN KEY (competition_id, registration_number)
+    REFERENCES competition_registrations (competition_id, registration_number)
+    ON DELETE CASCADE,
+
+  FOREIGN KEY (competition_id, event)
+    REFERENCES competition_events (competition_id, event)
+    ON DELETE CASCADE
+);
+
 -- COMPETITION RESULT TABLE
 CREATE TABLE competition_results (
   result_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -210,20 +253,6 @@ CREATE TABLE competition_attempts (
   value INT NOT NULL CHECK (value > 0 OR value IN (-1, -2)),
 
   PRIMARY KEY (result_id, attempt_number)
-);
-
--- COMPETITION REGISTRATION TABLE
-CREATE TABLE competition_registrations (
-  competition_id VARCHAR(32) NOT NULL REFERENCES competitions(competition_id) ON DELETE CASCADE,
-  registration_number INT NOT NULL CHECK (registration_number > 0),
-  competitor_id UUID NOT NULL REFERENCES competitors(competitor_id) ON DELETE RESTRICT,
-  status registration_status NOT NULL DEFAULT 'pending',
-  paid_amount INT NOT NULL DEFAULT 0 CHECK (paid_amount >= 0),
-  guest_count INT NOT NULL DEFAULT 0 CHECK (guest_count >= 0),
-  registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-
-  PRIMARY KEY (competition_id, registration_number),
-  CONSTRAINT unique_competition_competitor UNIQUE (competition_id, competitor_id)
 );
 
 -- COMPETITION VENUE TABLE
@@ -369,23 +398,6 @@ CREATE TABLE users_competitions (
   role competition_role NOT NULL DEFAULT 'scoretaker',
 
   PRIMARY KEY (user_id, competition_id)
-);
-
--- COMPETITION REGISTRATION EVENT TABLE (M:N REGISTERS_IN)
-CREATE TABLE competition_registrations_events (
-  competition_id VARCHAR(32) NOT NULL,
-  registration_number INT NOT NULL,
-  event event_type NOT NULL,
-
-  PRIMARY KEY (competition_id, registration_number, event),
-
-  FOREIGN KEY (competition_id, registration_number)
-    REFERENCES competition_registrations (competition_id, registration_number)
-    ON DELETE CASCADE,
-
-  FOREIGN KEY (competition_id, event)
-    REFERENCES competition_events (competition_id, event)
-    ON DELETE CASCADE
 );
 
 -- COMPETITION VENUE TABLE (M:N HELD_AT)
