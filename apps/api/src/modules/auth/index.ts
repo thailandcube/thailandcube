@@ -104,6 +104,12 @@ export const auth = new Elysia({ prefix: '/auth' })
         )
       `;
 
+      if (Math.random() < 0.05) {
+        await sql`DELETE FROM sessions WHERE expires_at <= NOW()`.catch((err) =>
+          console.error('Failed to prune expired sessions:', err),
+        );
+      }
+
       session.set({
         value: rawSession,
         httpOnly: true,
